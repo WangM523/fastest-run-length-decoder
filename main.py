@@ -15,14 +15,18 @@ import re
 
 _PAIRS = re.compile(rb"([a-z])(\d+)")
 _SINGLE = re.compile(rb"(?:[a-z][0-9])+")
-# _CHUNKS[letter - 97][digit] is that letter repeated digit times.
-_CHUNKS = [[bytes((c,)) * i for i in range(10)] for c in range(97, 123)]
+# _FLAT[(letter << 4) | digit] is that letter repeated digit times; one
+# flat table avoids the nested-list lookup and the letter/digit offsets.
+_FLAT = [b""] * 2048
+for _c in range(97, 123):
+    for _i in range(10):
+        _FLAT[(_c << 4) | _i] = bytes((_c,)) * _i
 
 
 def decode(data):
     if _SINGLE.fullmatch(data):
         return b"".join(
-            [_CHUNKS[c - 97][n - 48] for c, n in zip(data[0::2], data[1::2])]
+            [_FLAT[(c << 4) | (n & 15)] for c, n in zip(data[0::2], data[1::2])]
         )
     return b"".join([c * int(n) for c, n in _PAIRS.findall(data)])
 
